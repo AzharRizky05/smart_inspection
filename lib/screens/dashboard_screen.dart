@@ -257,6 +257,17 @@ class _DashboardHomeState extends State<_DashboardHome> {
       appBar: AppBar(
         title: appBarTitleWithLogo("Smart Inspection"),
         backgroundColor: Colors.green,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              Navigator.pushReplacementNamed(
+                context,
+                '/login',
+              );
+            },
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),

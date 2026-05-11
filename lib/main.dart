@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/splash_screen.dart';
 
+import 'screens/login_screen.dart';
+import 'screens/dashboard_screen.dart';
+
 /// GLOBAL FONT SCALE CONTROLLER
 class FontSizeController extends ChangeNotifier {
   double _scale = 1.0;
@@ -52,6 +55,11 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Smart Inspection',
+
+          routes: {
+            '/login': (context) => const LoginScreen(),
+            '/dashboard': (context) => const DashboardScreen(),
+          },
 
           builder: (context, child) {
             return MediaQuery(
