@@ -7,8 +7,13 @@ import '../services/excel_service.dart';
 
 class InspectionListScreen extends StatefulWidget {
   final String area;
+  final String lokasi;
 
-  const InspectionListScreen({super.key, required this.area});
+  const InspectionListScreen({
+    super.key,
+    required this.area,
+    required this.lokasi,
+  });
 
   @override
   State<InspectionListScreen> createState() => _InspectionListScreenState();
@@ -27,7 +32,16 @@ class _InspectionListScreenState extends State<InspectionListScreen> {
   }
 
   void _loadInspections() {
-    futureInspections = service.getInspections(widget.area);
+    if (widget.lokasi.isEmpty) {
+      futureInspections =
+          service.getInspections(widget.area);
+    } else {
+      futureInspections =
+          service.getInspectionsByLocation(
+        widget.area,
+        widget.lokasi,
+      );
+    }
   }
 
   Future<void> _refresh() async {
@@ -91,8 +105,12 @@ class _InspectionListScreenState extends State<InspectionListScreen> {
         elevation: 0,
         backgroundColor: Colors.green,
         title: Text(
-          "Inspection ${widget.area.replaceAll('_', ' ')}",
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          widget.lokasi.isEmpty
+              ? widget.area.toUpperCase()
+              : "${widget.area.toUpperCase()} - ${widget.lokasi}",
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
 
         actions: [
@@ -183,7 +201,10 @@ class _InspectionListScreenState extends State<InspectionListScreen> {
           await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => InspectionFormScreen(area: widget.area),
+              builder: (_) =>
+                InspectionFormScreen(
+                  area: widget.area,
+                ),
             ),
           );
 

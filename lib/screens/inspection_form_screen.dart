@@ -36,13 +36,33 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
   String klasifikasi = "APD";
   String kategoriLevel = "Aktif";
   String kategoriTemuan = "Baru";
-  String status = "In progress";
-  String pic = "Produksi LOB";
+  String status = "OPEN";
+
+  String? selectedPicName;
+  String? selectedPicId;
+
+  List<Map<String, dynamic>> picUsers = [];
 
   int frekuensi = 1;
 
   File? temuanImage;
   File? tindakanImage;
+
+  int getAreaId(String area) {
+    switch (area.toLowerCase()) {
+      case "process":
+        return 1;
+
+      case "laboratorium":
+        return 3;
+
+      case "k3":
+        return 8;
+
+      default:
+        return 1;
+    }
+  }
 
   /// 🔥 TAMBAHAN VARIABEL URL LAMA
   String? temuanImageUrlLama;
@@ -65,10 +85,15 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
       lokasi = data['lokasi'] ?? lokasi;
       kategori = data['kategori'] ?? kategori;
       klasifikasi = data['klasifikasi'] ?? klasifikasi;
-      pic = data['pic'] ?? pic;
+
+      selectedPicId = data['pic_id'];
+
+      selectedPicName = data['pic'];
+
       status = data['status'] ?? status;
 
-      penjelasanController.text = data['penjelasan_temuan'] ?? "";
+      penjelasanController.text =
+          data['penjelasan_temuan'] ?? "";
 
       frekuensi = data['frekuensi_temuan'] ?? 1;
 
@@ -76,16 +101,38 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
           ? DateTime.parse(data['tanggal_perbaikan'])
           : null;
 
-      /// 🔥 TAMBAHAN: Simpan URL lama jika sedang mode edit
       temuanImageUrlLama = data['temuan_image'];
       tindakanImageUrlLama = data['tindakan_image'];
+    });
+  }
+
+  /// LOAD SEMUA PIC DARI DATABASE
+  Future<void> loadPics() async {
+    final data = await service.supabase
+        .from('profiles')
+        .select()
+        .eq('role', 'PIC');
+
+    print("PIC USERS = ${data.length}");
+    print(data);
+
+    setState(() {
+      picUsers = List<Map<String, dynamic>>.from(data);
     });
   }
 
   @override
   void initState() {
     super.initState();
-    loadData();
+    _init();
+  }
+
+  Future<void> _init() async {
+    await loadPics();
+
+    if (widget.inspectionId != null) {
+      await loadData();
+    }
   }
 
   Future<void> _saveInspection() async {
@@ -107,7 +154,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
       }
 
       final data = {
-        "area": widget.area,
+        "area_id": getAreaId(widget.area), //bagian getAreaId error
         "tanggal": tanggal?.toIso8601String(),
         "lokasi": lokasi,
         "kategori": kategori,
@@ -119,10 +166,16 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
         "penjelasan_temuan": penjelasanController.text,
         "tindakan_image": tindakanUrl,
         "tanggal_perbaikan": tanggalPerbaikan?.toIso8601String(),
-        "pic": pic,
+
+        "pic": selectedPicName,
+        "pic_id": selectedPicId,
+
+        "created_by":
+            service.supabase.auth.currentUser?.id,
+
         "status": status,
         "keterangan": keteranganController.text,
-        "rekomendasi": rekomendasiController.text
+        "rekomendasi": rekomendasiController.text,
       };
 
       if (widget.inspectionId == null) {
@@ -232,16 +285,39 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
           children: [
             _section(
               title: "Tanggal",
-              child: ElevatedButton(
-                onPressed: pickTanggal,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(
-                  tanggal == null
-                      ? "Pilih tanggal"
-                      : DateFormat("dd/MM/yyyy").format(tanggal!),
+              child: InkWell(
+                onTap: pickTanggal,
+                borderRadius: BorderRadius.circular(12), // Efek klik melengkung
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withOpacity(0.05), // Background hijau sangat muda
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.green.withOpacity(0.4), // Border hijau soft
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        tanggal == null
+                            ? "Pilih tanggal"
+                            : DateFormat("dd MMMM yyyy", "id_ID").format(tanggal!), // Format lebih humanis
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: tanggal == null ? FontWeight.normal : FontWeight.w600,
+                          color: tanggal == null ? Colors.grey[600] : Colors.green[800],
+                        ),
+                      ),
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        color: Colors.green[700],
+                        size: 20,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -342,21 +418,49 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                   
                   /// 🔥 TAMBAHAN UI TANGGAL PERBAIKAN
                   const SizedBox(height: 20),
-                  const Text("Tanggal Perbaikan", 
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text(
+                    "Tanggal Perbaikan",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600, // Sedikit lebih lembut dari bold biasa
+                      fontSize: 14,
+                      color: Colors.blueGrey, // Warna label diselaraskan dengan tema
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: pickTanggalPerbaikan,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blueGrey,
-                        foregroundColor: Colors.white,
+                  InkWell(
+                    onTap: pickTanggalPerbaikan,
+                    borderRadius: BorderRadius.circular(12), // Efek riak air saat diklik tetap rapi
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.blueGrey.withOpacity(0.06), // Background soft blueGrey
+                        borderRadius: BorderRadius.circular(12),  // Sudut melengkung modern
+                        border: Border.all(
+                          color: Colors.blueGrey.withOpacity(0.3), // Border tipis transparan
+                          width: 1.5,
+                        ),
                       ),
-                      child: Text(
-                        tanggalPerbaikan == null
-                            ? "Pilih tanggal perbaikan"
-                            : DateFormat("dd/MM/yyyy").format(tanggalPerbaikan!),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            tanggalPerbaikan == null
+                                ? "Pilih tanggal perbaikan"
+                                : DateFormat("dd/MM/yyyy").format(tanggalPerbaikan!),
+                            style: TextStyle(
+                              fontSize: 15,
+                              // Jika belum pilih tanggal, teks agak pudar (hint). Jika sudah, teks lebih tegas.
+                              color: tanggalPerbaikan == null ? Colors.black54 : Colors.blueGrey[900],
+                              fontWeight: tanggalPerbaikan == null ? FontWeight.normal : FontWeight.w500,
+                            ),
+                          ),
+                          Icon(
+                            Icons.calendar_today_rounded, // Ikon kalender modern dengan sudut membulat
+                            color: Colors.blueGrey[700],
+                            size: 20,
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -367,30 +471,39 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
             _section(
               title: "PIC",
               child: DropdownButtonFormField<String>(
-                value: pic,
-                decoration: _inputStyle(),
-                items: const [
-                  DropdownMenuItem(value: "Produksi LOB", child: Text("Produksi LOB")),
-                  DropdownMenuItem(value: "Produksi Biopes", child: Text("Produksi Biopes")),
-                  DropdownMenuItem(value: "Maintenance", child: Text("Maintenance")),
-                  DropdownMenuItem(value: "RnD", child: Text("RnD")),
-                  DropdownMenuItem(value: "QC", child: Text("QC")),
-                  DropdownMenuItem(value: "Warehouse", child: Text("Warehouse")),
-                ],
-                onChanged: (value) => setState(() => pic = value!),
-              ),
-            ),
+                isExpanded: true,
 
-            _section(
-              title: "Status",
-              child: DropdownButtonFormField<String>(
-                value: status,
+                value: picUsers.any(
+                  (e) => e['id'] == selectedPicId,
+                )
+                    ? selectedPicId
+                    : null,
+
                 decoration: _inputStyle(),
-                items: const [
-                  DropdownMenuItem(value: "In progress", child: Text("In progress")),
-                  DropdownMenuItem(value: "Close", child: Text("Close")),
-                ],
-                onChanged: (value) => setState(() => status = value!),
+
+                hint: const Text("Pilih PIC"),
+
+                items: picUsers.map((item) {
+                  return DropdownMenuItem<String>(
+                    value: item['id'].toString(),
+                    child: Text(
+                      item['full_name'] ?? '-',
+                    ),
+                  );
+                }).toList(),
+
+                onChanged: (value) {
+                  if (value == null) return;
+
+                  final selectedUser = picUsers.firstWhere(
+                    (e) => e['id'].toString() == value,
+                  );
+
+                  setState(() {
+                    selectedPicId = value;
+                    selectedPicName = selectedUser['full_name'];
+                  });
+                },
               ),
             ),
 

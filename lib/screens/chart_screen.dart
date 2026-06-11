@@ -25,20 +25,41 @@ class _ChartScreenState extends State<ChartScreen> {
     futureStats = service.getStatusStats(widget.area); // ✅ pakai status
   }
 
-  Widget legendItem(Color color, String text, int value) {
-    return Row(
-      children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
+  Widget legendItem(
+    Color color,
+    String text,
+    int value,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(3),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text("$text ($value)"),
-      ],
+          const SizedBox(width: 6),
+          Text(
+            "$text ($value)",
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -67,8 +88,12 @@ class _ChartScreenState extends State<ChartScreen> {
 
           final data = snapshot.data!;
 
-          final inProgress = data["In Progress"] ?? 0;
-          final close = data["Close"] ?? 0;
+          final open = data["Open"] ?? 0;
+          final progress = data["In Progress"] ?? 0;
+          final closed = data["Closed"] ?? 0;
+          final waiting = data["Waiting"] ?? 0;
+          final approved = data["Approved"] ?? 0;
+          final overdue = data["Overdue"] ?? 0;
 
           return Padding(
 
@@ -104,35 +129,84 @@ class _ChartScreenState extends State<ChartScreen> {
                       const SizedBox(height: 20),
 
                       SizedBox(
-                        height: 220,
+                        height: 280,
                         child: PieChart(
                           PieChartData(
                             sectionsSpace: 3,
-                            centerSpaceRadius: 40,
+                            centerSpaceRadius: 55,
                             sections: [
 
-                              PieChartSectionData(
-                                value: inProgress.toDouble(),
-                                title: "$inProgress",
-                                radius: 70,
-                                color: Colors.orange,
-                                titleStyle: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                              if (open > 0)
+                                PieChartSectionData(
+                                  value: open.toDouble(),
+                                  title: open.toString(),
+                                  color: Colors.blue,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
 
-                              PieChartSectionData(
-                                value: close.toDouble(),
-                                title: "$close",
-                                radius: 70,
-                                color: Colors.green,
-                                titleStyle: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                              if (progress > 0)
+                                PieChartSectionData(
+                                  value: progress.toDouble(),
+                                  title: progress.toString(),
+                                  color: Colors.orange,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
 
+                              if (closed > 0)
+                                PieChartSectionData(
+                                  value: closed.toDouble(),
+                                  title: closed.toString(),
+                                  color: Colors.red,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
+                              if (waiting > 0)
+                                PieChartSectionData(
+                                  value: waiting.toDouble(),
+                                  title: waiting.toString(),
+                                  color: Colors.yellow.shade700,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
+                              if (approved > 0)
+                                PieChartSectionData(
+                                  value: approved.toDouble(),
+                                  title: approved.toString(),
+                                  color: Colors.green,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
+                              if (overdue > 0)
+                                PieChartSectionData(
+                                  value: overdue.toDouble(),
+                                  title: overdue.toString(),
+                                  color: Colors.purple,
+                                  radius: 75,
+                                  titleStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -141,14 +215,49 @@ class _ChartScreenState extends State<ChartScreen> {
                       const SizedBox(height: 20),
 
                       /// 🔥 LEGEND
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
                         children: [
-                          legendItem(Colors.orange, "In Progress", inProgress),
-                          const SizedBox(height: 8),
-                          legendItem(Colors.green, "Close", close),
+
+                          legendItem(
+                            Colors.blue,
+                            "Open",
+                            open,
+                          ),
+
+                          legendItem(
+                            Colors.orange,
+                            "Progress",
+                            progress,
+                          ),
+
+                          legendItem(
+                            Colors.red,
+                            "Closed",
+                            closed,
+                          ),
+
+                          legendItem(
+                            Colors.yellow.shade700,
+                            "Waiting",
+                            waiting,
+                          ),
+
+                          legendItem(
+                            Colors.green,
+                            "Approved",
+                            approved,
+                          ),
+
+                          legendItem(
+                            Colors.purple,
+                            "Overdue",
+                            overdue,
+                          ),
                         ],
-                      )
+                      ),
                     ],
                   ),
                 ),

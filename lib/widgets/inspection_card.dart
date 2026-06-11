@@ -4,31 +4,116 @@ import '../screens/inspection_detail_screen.dart';
 
 class InspectionCard extends StatelessWidget {
   final Inspection inspection;
-
-  /// 🔥 TAMBAHAN (tidak merusak logic lama)
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  final bool readOnly;
+  final Widget? detailPage;
 
   const InspectionCard({
     super.key,
     required this.inspection,
     this.onEdit,
     this.onDelete,
+    this.readOnly = false,
+    this.detailPage,
   });
 
   /// 🔥 Badge warna berdasarkan status
-  Color _getStatusColor(String? status) {
-    final s = status?.toLowerCase();
-    if (s == 'close') return Colors.green;
-    if (s == 'in progress') return Colors.blue;
-    if (s == 'pending') return Colors.orange;
+  Color _getStatusColor() {
+
+    if (inspection.status == "APPROVED") {
+      return Colors.green;
+    }
+
+    if (inspection.status == "REJECTED") {
+      return Colors.red;
+    }
+
+    if (inspection.displayStatus ==
+        "WAITING APPROVAL") {
+          return Colors.blue;
+        }
+
+    if (inspection.tanggal != null) {
+
+      final deadline =
+          inspection.tanggal!.add(const Duration(days: 7));
+
+      if (DateTime.now().isAfter(deadline) &&
+          inspection.status != "CLOSED") {
+        return Colors.red;
+      }
+    }
+
+    if (inspection.status == "OPEN") {
+      return Colors.orange;
+    }
+
+    if (inspection.status == "IN_PROGRESS") {
+      return Colors.amber;
+    }
+
     return Colors.grey;
+  }
+
+  String getStatusText() {
+
+    /// APPROVED
+    if (inspection.status == "APPROVED") {
+      return "APPROVED";
+    }
+
+    /// REJECTED
+    if (inspection.status == "REJECTED") {
+      return "REJECTED";
+    }
+
+    /// CLOSED tapi belum approve
+    if (inspection.status == "CLOSED" &&
+        inspection.isApproved == false) {
+      return "WAITING APPROVAL";
+    }
+
+    /// CLOSED dan sudah approve
+    if (inspection.status == "CLOSED" &&
+        inspection.isApproved == true) {
+      return "CLOSED";
+    }
+
+    /// CEK OVERDUE
+    if (inspection.tanggal != null) {
+
+      final deadline =
+          inspection.tanggal!.add(const Duration(days: 7));
+
+      if (DateTime.now().isAfter(deadline) &&
+          inspection.status != "CLOSED") {
+        return "OVERDUE";
+      }
+    }
+
+    /// OPEN
+    if (inspection.status == "OPEN") {
+      return "OPEN";
+    }
+
+    /// IN_PROGRESS
+    if (inspection.status == "IN_PROGRESS") {
+      return "IN PROGRESS";
+    }
+
+    return inspection.status ?? "-";
   }
 
   /// 🔥 HITUNG DEADLINE (TIDAK DIUBAH)
   Map<String, dynamic> _getDeadlineInfo() {
-    if (inspection.status?.toLowerCase() == 'close' ||
-        inspection.tanggalPerbaikan != null) {
+
+    if (
+        inspection.status == "CLOSED" ||
+        inspection.status == "APPROVED" ||
+        inspection.tanggalPerbaikan != null
+    ) {
       return {
         "label": "✅ Selesai",
         "color": Colors.green,
@@ -42,9 +127,13 @@ class InspectionCard extends StatelessWidget {
       };
     }
 
-    final target = inspection.tanggal!.add(const Duration(days: 7));
+    final target =
+        inspection.tanggal!.add(const Duration(days: 7));
+
     final now = DateTime.now();
-    final diff = target.difference(now).inDays;
+
+    final diff =
+        target.difference(now).inDays;
 
     if (diff < 0) {
       return {
@@ -66,7 +155,8 @@ class InspectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = _getStatusColor(inspection.status);
+    final statusColor =
+        _getStatusColor();
     final deadline = _getDeadlineInfo();
 
     return Container(
@@ -90,6 +180,18 @@ class InspectionCard extends StatelessWidget {
           InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () {
+
+              if (detailPage != null) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => detailPage!,
+                  ),
+                );
+
+                return;
+              }
+
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -153,12 +255,38 @@ class InspectionCard extends StatelessWidget {
 
                         const SizedBox(height: 6),
 
-                        Text(
-                          "PIC: ${inspection.pic ?? "-"}",
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+
+                            Text(
+                              "Lokasi : ${inspection.lokasi ?? "-"}",
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+
+                            const SizedBox(height: 4),
+
+                            Text(
+                              "PIC : ${inspection.pic ?? "-"}",
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+
+                            const SizedBox(height: 4),
+
+                            Text(
+                              "Tanggal : ${inspection.tanggal?.day}/${inspection.tanggal?.month}/${inspection.tanggal?.year}",
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
                         ),
 
                         const SizedBox(height: 8),
@@ -173,12 +301,24 @@ class InspectionCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            inspection.status ?? "-",
+                            getStatusText(),
                             style: TextStyle(
                               color: statusColor,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        Text(
+                          inspection.tanggal != null
+                              ? "Deadline : ${inspection.tanggal!.add(const Duration(days: 7)).day}/${inspection.tanggal!.add(const Duration(days: 7)).month}/${inspection.tanggal!.add(const Duration(days: 7)).year}"
+                              : "-",
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
 
@@ -219,41 +359,42 @@ class InspectionCard extends StatelessWidget {
             child: Row(
               children: [
 
-                /// EDIT (BESAR)
-                GestureDetector(
-                  onTap: onEdit,
-                  child: Container(
-                    padding: const EdgeInsets.all(12), // ⬅️ diperbesar
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.edit,
-                      size: 24, // ⬅️ diperbesar
-                      color: Colors.blue,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                /// DELETE (BESAR)
-                GestureDetector(
-                  onTap: onDelete,
-                  child: Container(
-                    padding: const EdgeInsets.all(12), // ⬅️ diperbesar
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.delete,
-                      size: 24, // ⬅️ diperbesar
-                      color: Colors.red,
+                if (onEdit != null)
+                  GestureDetector(
+                    onTap: onEdit,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.edit,
+                        size: 24,
+                        color: Colors.blue,
+                      ),
                     ),
                   ),
-                ),
+
+                if (onEdit != null && onDelete != null)
+                  const SizedBox(width: 10),
+
+                if (onDelete != null)
+                  GestureDetector(
+                    onTap: onDelete,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.delete,
+                        size: 24,
+                        color: Colors.red,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

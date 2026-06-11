@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'screens/splash_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/dashboard_screen.dart';
 
 /// GLOBAL FONT SCALE CONTROLLER
 class FontSizeController extends ChangeNotifier {
@@ -18,6 +23,7 @@ class FontSizeController extends ChangeNotifier {
   Future<void> setScale(double value) async {
     _scale = value;
     notifyListeners();
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('font_scale', value);
   }
@@ -28,10 +34,13 @@ final fontController = FontSizeController();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  /// INIT LOCALE INDONESIA
+  await initializeDateFormatting('id_ID', null);
+
   /// LOAD FONT TERSIMPAN
   await fontController.loadFontScale();
 
-  /// SUPABASE INITIALIZE
+  /// SUPABASE
   await Supabase.initialize(
     url: 'https://vctrepsahifhukukiwog.supabase.co',
     anonKey:
@@ -53,18 +62,40 @@ class MyApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'Smart Inspection',
 
+          /// LOCALIZATION
+          locale: const Locale('id', 'ID'),
+
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+
+          supportedLocales: const [
+            Locale('id', 'ID'),
+            Locale('en', 'US'),
+          ],
+
+          routes: {
+            '/login': (context) => const LoginScreen(),
+            '/dashboard': (context) => const DashboardScreen(),
+          },
+
           builder: (context, child) {
             return MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(fontController.scale),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(
+                textScaleFactor: fontController.scale,
               ),
               child: child!,
             );
           },
 
           theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
-            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.green,
+            ),
           ),
 
           home: const SplashScreen(),

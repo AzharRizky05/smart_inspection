@@ -73,7 +73,11 @@ Widget appBarTitleWithLogo(String title) {
       // ignore: unnecessary_const
       Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.5,
+        ),
       ),
     ],
   );
@@ -91,9 +95,12 @@ class _DashboardHomeState extends State<_DashboardHome> {
   final InspectionService service = InspectionService();
 
   int total = 0;
-  int close = 0;
-  int terlambat = 0;
-  int inProgress = 0;
+  int open = 0;
+  int progress = 0;
+  int closed = 0;
+  int waiting = 0;
+  int approved = 0;
+  int overdue = 0;
 
   List latestActivities = [];
 
@@ -110,39 +117,59 @@ class _DashboardHomeState extends State<_DashboardHome> {
 
     final data = [...process, ...lab, ...k3];
 
-    int t = data.length;
+    int p = 0;
     int c = 0;
-    int telat = 0;
+    int w = 0;
+    int a = 0;
+    int o = 0;
 
     for (var item in data) {
-      if ((item.status ?? "").toLowerCase() == "close") {
+
+      final status =
+          (item.status ?? "").toUpperCase();
+
+      if (status == "IN_PROGRESS") {
+        p++;
+      }
+
+      if (status == "CLOSED") {
         c++;
       }
 
-      if (item.tanggal != null &&
-          (item.status ?? "").toLowerCase() != "close") {
-        final target = item.tanggal!.add(const Duration(days: 7));
-        final diff = target.difference(DateTime.now()).inDays;
+      if (status == "APPROVED") {
+        a++;
+        c++; // approved tetap dihitung closed
+      }
 
-        if (diff < 0) {
-          telat++;
+      if (status == "CLOSED" &&
+          !item.isApproved) {
+        w++;
+      }
+
+      if (item.tanggal != null &&
+          status != "APPROVED") {
+
+        final target =
+            item.tanggal!.add(
+          const Duration(days: 7),
+        );
+
+        if (target.isBefore(DateTime.now())) {
+          o++;
         }
       }
     }
 
-    final recent = data
-        .where((e) =>
-            (e.status ?? "").toLowerCase() == "close" ||
-            (e.status ?? "").toLowerCase() == "in progress")
-        .take(5)
-        .toList();
-
     setState(() {
-      total = t;
-      close = c;
-      terlambat = telat;
-      inProgress = t - c;
-      latestActivities = recent;
+      total = data.length;
+      progress = p;
+      closed = c;
+      waiting = w;
+      approved = a;
+      overdue = o;
+
+      latestActivities =
+          data.take(5).toList();
     });
   }
 
@@ -255,8 +282,19 @@ class _DashboardHomeState extends State<_DashboardHome> {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: appBarTitleWithLogo("Smart Inspection"),
+        title: appBarTitleWithLogo("SMART INSPECTION"),
         backgroundColor: Colors.green,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              Navigator.pushReplacementNamed(
+                context,
+                '/login',
+              );
+            },
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -265,16 +303,71 @@ class _DashboardHomeState extends State<_DashboardHome> {
             /// 🔥 HEADER WELCOME
             welcomeHeader(),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
             Row(
               children: [
                 Expanded(
-                    child: statCard("In Progress", inProgress, Colors.orange)),
+                  child: statCard(
+                    "Total",
+                    total,
+                    Colors.blue,
+                  ),
+                ),
+
                 const SizedBox(width: 8),
-                Expanded(child: statCard("Close", close, Colors.green)),
+
+                Expanded(
+                  child: statCard(
+                    "Progress",
+                    progress,
+                    Colors.orange,
+                  ),
+                ),
+
                 const SizedBox(width: 8),
-                Expanded(child: statCard("Total", total, Colors.blue)),
+
+                Expanded(
+                  child: statCard(
+                    "Closed",
+                    closed,
+                    Colors.teal,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
+            Row(
+              children: [
+                Expanded(
+                  child: statCard(
+                    "Waiting",
+                    waiting,
+                    Colors.green,
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: statCard(
+                    "Approved",
+                    approved,
+                    Colors.indigo,
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: statCard(
+                    "Overdue",
+                    overdue,
+                    Colors.red,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -310,8 +403,11 @@ class _DashboardHomeState extends State<_DashboardHome> {
                           final status = (item.status ?? "").toLowerCase();
 
                           Color color = Colors.grey;
-                          if (status == "close") color = Colors.green;
-                          if (status == "in progress") color = Colors.orange;
+                          if (status == "approved") color = Colors.green;
+                          if (status == "in_progress") color = Colors.orange;
+                          if (status == "waiting_approval") color = Colors.blue;
+                          if (status == "open") color = Colors.red;
+                          if (status == "rejected") color = Colors.red;
 
                           return GestureDetector(
                             onTap: () {
@@ -410,16 +506,37 @@ class _DashboardHomeState extends State<_DashboardHome> {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
                 children: [
-                  menuCard(context, "5R Process", Icons.factory,
-                      const InspectionListScreen(area: "process")),
+                  menuCard(
+                    context,
+                    "5R Process",
+                    Icons.factory,
+                    const InspectionListScreen(
+                      area: "process",
+                      lokasi: "",
+                    ),
+                  ),
                   menuCard(context, "Grafik Process", Icons.bar_chart,
                       const ChartScreen(area: "process")),
-                  menuCard(context, "5R Lab", Icons.science,
-                      const InspectionListScreen(area: "laboratorium")),
+                  menuCard(
+                    context,
+                    "5R Lab",
+                    Icons.science,
+                    const InspectionListScreen(
+                      area: "laboratorium",
+                      lokasi: "",
+                    ),
+                  ),
                   menuCard(context, "Grafik Lab", Icons.bar_chart,
                       const ChartScreen(area: "laboratorium")),
-                  menuCard(context, "K3", Icons.security,
-                      const InspectionListScreen(area: "k3")),
+                  menuCard(
+                    context,
+                    "K3",
+                    Icons.security,
+                    const InspectionListScreen(
+                      area: "k3",
+                      lokasi: "",
+                    ),
+                  ),
                   menuCard(context, "Grafik K3", Icons.bar_chart,
                       const ChartScreen(area: "k3")),
                 ],
@@ -444,8 +561,11 @@ class _AreaPageState extends State<_AreaPage> {
   final InspectionService service = InspectionService();
 
   int total = 0;
-  int close = 0;
   int progress = 0;
+  int closed = 0;
+  int waiting = 0;
+  int approved = 0;
+  int overdue = 0;
 
   List latest = [];
 
@@ -462,18 +582,57 @@ class _AreaPageState extends State<_AreaPage> {
 
     final data = [...process, ...lab, ...k3];
 
+    int p = 0;
     int c = 0;
+    int w = 0;
+    int a = 0;
+    int o = 0;
 
     for (var item in data) {
-      if ((item.status ?? "").toLowerCase() == "close") {
+
+      final status =
+          (item.status ?? "").toUpperCase();
+
+      if (status == "IN_PROGRESS") {
+        p++;
+      }
+
+      if (status == "CLOSED") {
         c++;
+      }
+
+      if (status == "APPROVED") {
+        a++;
+        c++; // approved juga dihitung closed
+      }
+
+      if (status == "CLOSED" &&
+          !item.isApproved) {
+        w++;
+      }
+
+      if (item.tanggal != null &&
+          status != "APPROVED") {
+
+        final target =
+            item.tanggal!.add(
+          const Duration(days: 7),
+        );
+
+        if (target.isBefore(DateTime.now())) {
+          o++;
+        }
       }
     }
 
     setState(() {
       total = data.length;
-      close = c;
-      progress = data.length - c;
+      progress = p;
+      closed = c;
+      waiting = w;
+      approved = a;
+      overdue = o;
+
       latest = data.take(3).toList();
     });
   }
@@ -507,7 +666,7 @@ class _AreaPageState extends State<_AreaPage> {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: appBarTitleWithLogo("Area"),
+        title: appBarTitleWithLogo("AREA"),
         backgroundColor: Colors.green,
       ),
       body: Padding(
@@ -525,20 +684,58 @@ class _AreaPageState extends State<_AreaPage> {
                       Colors.blue,
                     ),
                   ),
+
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: statCard(
-                      "Close",
-                      close,
-                      Colors.green,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+
                   Expanded(
                     child: statCard(
                       "Progress",
                       progress,
                       Colors.orange,
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  Expanded(
+                    child: statCard(
+                      "Closed",
+                      closed,
+                      Colors.teal,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 8),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: statCard(
+                      "Waiting",
+                      waiting,
+                      Colors.green,
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  Expanded(
+                    child: statCard(
+                      "Approved",
+                      approved,
+                      Colors.indigo,
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  Expanded(
+                    child: statCard(
+                      "Overdue",
+                      overdue,
+                      Colors.red,
                     ),
                   ),
                 ],
@@ -561,9 +758,11 @@ class _AreaPageState extends State<_AreaPage> {
               const SizedBox(height: 10),
 
               SizedBox(
-                height: 100,
+                height: 220,
                 child: latest.isEmpty
-                    ? const Center(child: Text("Belum ada aktivitas"))
+                    ? const Center(
+                        child: Text("Belum ada aktivitas"),
+                      )
                     : ListView.builder(
                         scrollDirection: Axis.horizontal,
                         itemCount: latest.length,
@@ -571,29 +770,105 @@ class _AreaPageState extends State<_AreaPage> {
                           final item = latest[index];
 
                           return Container(
-                            width: 180,
-                            margin: const EdgeInsets.only(right: 10),
-                            padding: const EdgeInsets.all(12),
+                            width: 190,
+                            margin: const EdgeInsets.only(right: 12),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 8,
+                                ),
+                              ],
                             ),
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  item.penjelasanTemuan ?? "-",
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+
+                                /// FOTO TEMUAN
+                                ClipRRect(
+                                  borderRadius:
+                                      const BorderRadius.vertical(
+                                    top: Radius.circular(16),
                                   ),
+                                  child: item.temuanImage != null
+                                      ? Image.network(
+                                          item.temuanImage!,
+                                          height: 120,
+                                          width: double.infinity,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                            return Container(
+                                              height: 120,
+                                              color: Colors.grey.shade300,
+                                              child: const Center(
+                                                child: Icon(
+                                                  Icons.broken_image,
+                                                  size: 40,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        )
+                                      : Container(
+                                          height: 120,
+                                          color: Colors.grey.shade300,
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.image,
+                                              size: 40,
+                                            ),
+                                          ),
+                                        ),
                                 ),
-                                const Spacer(),
-                                Text(
-                                  item.status ?? "-",
-                                  style: const TextStyle(
-                                    color: Colors.green,
+
+                                Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+
+                                      Text(
+                                        item.penjelasanTemuan ?? "-",
+                                        maxLines: 2,
+                                        overflow:
+                                            TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight:
+                                              FontWeight.bold,
+                                        ),
+                                      ),
+
+                                      const SizedBox(height: 8),
+
+                                      Container(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green
+                                              .withOpacity(0.15),
+                                          borderRadius:
+                                              BorderRadius.circular(
+                                                  20),
+                                        ),
+                                        child: Text(
+                                          item.displayStatus,
+                                          style: const TextStyle(
+                                            color: Colors.green,
+                                            fontWeight:
+                                                FontWeight.w600,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -617,19 +892,28 @@ class _AreaPageState extends State<_AreaPage> {
                     context,
                     "5R Process",
                     Icons.factory,
-                    const InspectionListScreen(area: "process"),
+                    const InspectionListScreen(
+                      area: "process",
+                      lokasi: "",
+                    ),
                   ),
                   _menu(
                     context,
                     "5R Lab",
                     Icons.science,
-                    const InspectionListScreen(area: "laboratorium"),
+                    const InspectionListScreen(
+                      area: "laboratorium",
+                      lokasi: "",
+                    ),
                   ),
                   _menu(
                     context,
                     "K3",
                     Icons.security,
-                    const InspectionListScreen(area: "k3"),
+                    const InspectionListScreen(
+                      area: "k3",
+                      lokasi: "",
+                    ),
                   ),
                 ],
               ),
@@ -694,8 +978,11 @@ class _GrafikPage extends StatefulWidget {
 class _GrafikPageState extends State<_GrafikPage> {
   final InspectionService service = InspectionService();
 
-  int close = 0;
-  int inProgress = 0;
+  int total = 0;
+  int progress = 0;
+  int closed = 0;
+  int waiting = 0;
+  int approved = 0;
   int overdue = 0;
 
   @override
@@ -711,43 +998,71 @@ class _GrafikPageState extends State<_GrafikPage> {
 
     final data = [...process, ...lab, ...k3];
 
-    int c = 0;
     int p = 0;
+    int c = 0;
+    int w = 0;
+    int a = 0;
     int o = 0;
 
     for (var item in data) {
-      final status = (item.status ?? "").toLowerCase();
 
-      if (status == "close") {
-        c++;
-      } else {
+      final status =
+          (item.status ?? "").toUpperCase();
+
+      if (status == "IN_PROGRESS") {
         p++;
       }
 
-      if (item.tanggal != null && status != "close") {
-        final target = item.tanggal!.add(const Duration(days: 7));
+      if (status == "CLOSED") {
+        c++;
+      }
 
-        final diff = target.difference(DateTime.now()).inDays;
+      if (status == "APPROVED") {
+        a++;
+        c++; // approved tetap dihitung closed
+      }
 
-        if (diff < 0) {
+      if (status == "CLOSED" &&
+          !item.isApproved) {
+        w++;
+      }
+
+      if (item.tanggal != null &&
+          status != "APPROVED") {
+
+        final target =
+            item.tanggal!.add(
+          const Duration(days: 7),
+        );
+
+        if (target.isBefore(DateTime.now())) {
           o++;
         }
       }
     }
 
     setState(() {
-      close = c;
-      inProgress = p;
+      total = data.length;
+      progress = p;
+      closed = c;
+      waiting = w;
+      approved = a;
       overdue = o;
     });
   }
 
-  Widget statCard(String title, String value, Color color) {
+  Widget statCard(
+    String title,
+    String value,
+    Color color,
+  ) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(
+        vertical: 20,
+      ),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(14),
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         children: [
@@ -759,8 +1074,15 @@ class _GrafikPageState extends State<_GrafikPage> {
               color: color,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(title),
+
+          const SizedBox(height: 10),
+
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+            ),
+          ),
         ],
       ),
     );
@@ -771,7 +1093,7 @@ class _GrafikPageState extends State<_GrafikPage> {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: appBarTitleWithLogo("Grafik"),
+        title: appBarTitleWithLogo("GRAFIK"),
         backgroundColor: Colors.green,
       ),
       body: Padding(
@@ -782,19 +1104,50 @@ class _GrafikPageState extends State<_GrafikPage> {
               /// RINGKASAN
               Row(
                 children: [
+                  const SizedBox(width: 8),
                   Expanded(
                     child: statCard(
-                      "Area",
-                      "3",
-                      Colors.blue,
+                      "Progress",
+                      progress.toString(),
+                      Colors.orange,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: statCard(
-                      "Grafik",
-                      "Realtime",
+                      "Closed",
+                      closed.toString(),
+                      Colors.teal,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: statCard(
+                      "Waiting",
+                      waiting.toString(),
                       Colors.green,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: statCard(
+                      "Approved",
+                      approved.toString(),
+                      Colors.indigo,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: statCard(
+                      "Overdue",
+                      overdue.toString(),
+                      Colors.red,
                     ),
                   ),
                 ],
@@ -804,105 +1157,109 @@ class _GrafikPageState extends State<_GrafikPage> {
 
               /// MINI CHART
               Container(
-                height: 220,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                child: BarChart(
-                  BarChartData(
-                    borderData: FlBorderData(show: false),
-                    titlesData: const FlTitlesData(
-                      topTitles: AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
+                child: Column(
+                  children: [
+
+                    const Text(
+                      "Status Inspeksi",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    barGroups: [
-                      BarChartGroupData(
-                        x: 0,
-                        barRods: [
-                          BarChartRodData(
-                            toY: close.toDouble(),
-                            color: Colors.green,
-                          ),
-                        ],
+
+                    const SizedBox(height: 20),
+
+                    SizedBox(
+                      height: 250,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 3,
+                          centerSpaceRadius: 55,
+                          sections: [
+
+                            if (progress > 0)
+                              PieChartSectionData(
+                                value: progress.toDouble(),
+                                title: progress.toString(),
+                                color: Colors.orange,
+                                radius: 70,
+                              ),
+
+                            if (closed > 0)
+                              PieChartSectionData(
+                                value: closed.toDouble(),
+                                title: closed.toString(),
+                                color: Colors.teal,
+                                radius: 70,
+                              ),
+
+                            if (waiting > 0)
+                              PieChartSectionData(
+                                value: waiting.toDouble(),
+                                title: waiting.toString(),
+                                color: Colors.green,
+                                radius: 70,
+                              ),
+
+                            if (approved > 0)
+                              PieChartSectionData(
+                                value: approved.toDouble(),
+                                title: approved.toString(),
+                                color: Colors.indigo,
+                                radius: 70,
+                              ),
+
+                            if (overdue > 0)
+                              PieChartSectionData(
+                                value: overdue.toDouble(),
+                                title: overdue.toString(),
+                                color: Colors.red,
+                                radius: 70,
+                              ),
+                          ],
+                        ),
                       ),
-                      BarChartGroupData(
-                        x: 1,
-                        barRods: [
-                          BarChartRodData(
-                            toY: inProgress.toDouble(),
-                            color: Colors.orange,
-                          ),
-                        ],
-                      ),
-                      BarChartGroupData(
-                        x: 2,
-                        barRods: [
-                          BarChartRodData(
-                            toY: overdue.toDouble(),
-                            color: Colors.red,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    _legendRow(
+                      Colors.orange,
+                      "Progress",
+                      progress,
+                    ),
+
+                    _legendRow(
+                      Colors.teal,
+                      "Closed",
+                      closed,
+                    ),
+
+                    _legendRow(
+                      Colors.green,
+                      "Waiting",
+                      waiting,
+                    ),
+
+                    _legendRow(
+                      Colors.indigo,
+                      "Approved",
+                      approved,
+                    ),
+
+                    _legendRow(
+                      Colors.red,
+                      "Overdue",
+                      overdue,
+                    ),
+                  ],
                 ),
-              ),
-
-              const SizedBox(height: 12),
-
-              /// 🔥 LEGEND (Ditambahkan di bawah chart)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text("Close", style: TextStyle(fontSize: 12)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Colors.orange,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text("In Progress", style: TextStyle(fontSize: 12)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Colors.red,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text("Overdue", style: TextStyle(fontSize: 12)),
-                    ],
-                  ),
-                ],
               ),
 
               const SizedBox(height: 20),
@@ -942,45 +1299,82 @@ class _GrafikPageState extends State<_GrafikPage> {
     );
   }
 
-  Widget _menu(BuildContext context, String title, IconData icon, Widget page) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => page),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-            )
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 32,
-              color: Colors.green,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
+    Widget _menu(BuildContext context, String title, IconData icon, Widget page) {
+      return GestureDetector(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+              )
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 32,
+                color: Colors.green,
               ),
-            )
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            ],
+          ),
+        ),
+      );
+    }
+    Widget _legendRow(
+      Color color,
+      String title,
+      int value,
+    ) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: 4,
+        ),
+        child: Row(
+          children: [
+
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+
+            const SizedBox(width: 10),
+
+            Expanded(
+              child: Text(title),
+            ),
+
+            Text(
+              value.toString(),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
-      ),
-    );
-  }
+      );
+    }
 }

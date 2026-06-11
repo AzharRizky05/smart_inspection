@@ -13,13 +13,61 @@ class Inspection {
   final String? kategoriTemuan;
 
   final int? frekuensiTemuan;
+  final String? keterangan;
   final String? penjelasanTemuan;
+  final String? rekomendasi;
 
   final String? tindakanImage;
   final DateTime? tanggalPerbaikan;
 
   final String? pic;
+  final String? penjelasanPerbaikan;
   final String? status;
+
+  final String? picId;
+  final String? createdBy;
+
+  final bool isApproved;
+
+  final String? approvalStatus;
+
+  String get displayStatus {
+
+    if (status == "APPROVED") {
+      return "APPROVED";
+    }
+
+    if (status == "REJECTED") {
+      return "REJECTED";
+    }
+
+    if (status == "CLOSED" && !isApproved) {
+      return "WAITING APPROVAL";
+    }
+
+    if (status == "OPEN") {
+      return "OPEN";
+    }
+
+    if (status == "IN_PROGRESS") {
+      return "IN PROGRESS";
+    }
+
+    if (status == "CLOSED") {
+      return "CLOSED";
+    }
+
+    return status ?? "-";
+  }
+
+  bool get isOverdue {
+    if (tanggal == null) return false;
+
+    final deadline =
+        tanggal!.add(const Duration(days: 7));
+
+    return DateTime.now().isAfter(deadline);
+  }
 
   /// ✅ TAMBAHAN (TARGET)
   final int? targetHari;
@@ -36,13 +84,22 @@ class Inspection {
     this.kategoriLevel,
     this.kategoriTemuan,
     this.frekuensiTemuan,
+    this.keterangan,
     this.penjelasanTemuan,
+    this.rekomendasi,
     this.tindakanImage,
     this.tanggalPerbaikan,
     this.pic,
+    this.penjelasanPerbaikan,
     this.status,
 
-    /// ✅ TAMBAHAN
+    this.picId,
+    this.createdBy,
+
+    this.isApproved = false,
+
+    this.approvalStatus,
+
     this.targetHari,
     this.targetSelesai,
   });
@@ -50,7 +107,7 @@ class Inspection {
   factory Inspection.fromJson(Map<String, dynamic> json) {
     return Inspection(
       id: json['id'],
-      area: json['area'],
+      area: json['area_id']?.toString() ?? '',
 
       tanggal: json['tanggal'] != null
           ? DateTime.parse(json['tanggal'])
@@ -66,7 +123,9 @@ class Inspection {
       kategoriTemuan: json['kategori_temuan'],
 
       frekuensiTemuan: json['frekuensi_temuan'],
+      keterangan: json['keterangan'],
       penjelasanTemuan: json['penjelasan_temuan'],
+      rekomendasi: json['rekomendasi'],
 
       tindakanImage: json['tindakan_image'],
 
@@ -75,9 +134,17 @@ class Inspection {
           : null,
 
       pic: json['pic'],
+      penjelasanPerbaikan:
+        json['penjelasan_perbaikan'],
       status: json['status'],
 
-      /// ✅ AMBIL DARI DATABASE (JIKA ADA)
+      picId: json['pic_id'],
+      createdBy: json['created_by'],
+
+      isApproved: json['is_approved'] ?? false,
+
+      approvalStatus: json['approval_status'],
+
       targetHari: json['target_hari'],
       targetSelesai: json['target_selesai'] != null
           ? DateTime.parse(json['target_selesai'])

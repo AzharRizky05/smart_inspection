@@ -67,6 +67,9 @@ class InspectionDetailScreen extends StatelessWidget {
     /// ================= LOGIC TARGET =================
     final now = DateTime.now();
 
+    final status =
+        inspection.displayStatus.toUpperCase();
+
     DateTime? targetSelesai = inspection.targetSelesai;
 
     /// fallback jika belum ada di DB → pakai default 7 hari
@@ -79,19 +82,40 @@ class InspectionDetailScreen extends StatelessWidget {
     Color warna = Colors.grey;
 
     if (targetSelesai != null) {
-      final diff = targetSelesai.difference(now).inDays;
 
-      sisaHari = "$diff hari";
+      final diff =
+          targetSelesai.difference(now).inDays;
 
-      if (diff < 0 && inspection.status != "Close") {
-        statusDeadline = "🔴 Terlambat";
-        warna = Colors.red;
-      } else if (diff <= 2) {
-        statusDeadline = "🟡 Mendekati deadline";
-        warna = Colors.orange;
-      } else {
-        statusDeadline = "🟢 Belum lewat";
+      final selesai =
+          status == "CLOSED" ||
+          status == "APPROVED";
+
+      if (selesai) {
+
+        sisaHari = "Selesai";
+        statusDeadline = "✅ Selesai";
         warna = Colors.green;
+
+      } else {
+
+        sisaHari = "$diff hari";
+
+        if (diff < 0) {
+
+          statusDeadline = "🔴 Terlambat";
+          warna = Colors.red;
+
+        } else if (diff <= 2) {
+
+          statusDeadline = "🟡 Mendekati deadline";
+          warna = Colors.orange;
+
+        } else {
+
+          statusDeadline = "🟢 Belum lewat";
+          warna = Colors.green;
+
+        }
       }
     }
 
@@ -99,7 +123,12 @@ class InspectionDetailScreen extends StatelessWidget {
       backgroundColor: Colors.grey[100],
 
       appBar: AppBar(
-        title: const Text("Detail Inspeksi"),
+        title: const Text(
+          "Detail Inspeksi",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: Colors.green,
       ),
 
@@ -181,6 +210,7 @@ class InspectionDetailScreen extends StatelessWidget {
             section(
               title: "Detail Temuan",
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   infoItem("Kategori Level", inspection.kategoriLevel ?? "-"),
                   infoItem("Kategori Temuan", inspection.kategoriTemuan ?? "-"),
@@ -188,9 +218,32 @@ class InspectionDetailScreen extends StatelessWidget {
                     "Frekuensi",
                     inspection.frekuensiTemuan?.toString() ?? "-",
                   ),
-                  infoItem(
-                    "Penjelasan",
-                    inspection.penjelasanTemuan ?? "-",
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    "Penjelasan Temuan",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      inspection.penjelasanTemuan ?? "-",
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        height: 1.5,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -274,6 +327,29 @@ class InspectionDetailScreen extends StatelessWidget {
                         : "-",
                   ),
 
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    "Penjelasan Perbaikan",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      inspection.penjelasanPerbaikan ?? "-",
+                    ),
+                  ),
+
                   infoItem("PIC", inspection.pic ?? "-"),
 
                   Padding(
@@ -291,15 +367,21 @@ class InspectionDetailScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: (inspection.status == "Close")
+                            color: (
+                              inspection.displayStatus == "CLOSED" ||
+                              inspection.displayStatus == "APPROVED"
+                            )
                                 ? Colors.green.withOpacity(0.15)
                                 : Colors.orange.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            inspection.status ?? "-",
+                            inspection.displayStatus ?? "-",
                             style: TextStyle(
-                              color: (inspection.status == "Close")
+                              color: (
+                                inspection.displayStatus == "CLOSED" ||
+                                inspection.displayStatus == "APPROVED"
+                              )
                                   ? Colors.green
                                   : Colors.orange,
                               fontWeight: FontWeight.bold,

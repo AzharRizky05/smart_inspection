@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'dashboard_screen.dart';
+
+import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -25,29 +26,42 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 1800),
     );
 
-    /// 🔥 SCALE (LEBIH SMOOTH)
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+    _scaleAnimation = Tween<double>(
+      begin: 0.8,
+      end: 1.0,
+    ).animate(
       CurvedAnimation(
         parent: _controller,
         curve: Curves.easeOutExpo,
       ),
     );
 
-    /// 🔥 FADE IN (UNTUK TEKS & LOGO)
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
+    _fadeAnimation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.3, 1.0, curve: Curves.easeIn),
+        curve: const Interval(
+          0.3,
+          1.0,
+          curve: Curves.easeIn,
+        ),
       ),
     );
 
     _controller.forward();
 
+    /// PINDAH KE LOGIN
     Timer(const Duration(seconds: 3), () {
+
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const DashboardScreen()),
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(),
+        ),
       );
+
     });
   }
 
@@ -71,7 +85,6 @@ class _SplashScreenState extends State<SplashScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
 
-                /// LOGO
                 Image.asset(
                   "assets/logo.png",
                   width: 120,
@@ -79,7 +92,6 @@ class _SplashScreenState extends State<SplashScreen>
 
                 const SizedBox(height: 12),
 
-                /// TEKS (MENYATU DENGAN LOGO)
                 const Text(
                   "SMART INSPECTION",
                   style: TextStyle(
